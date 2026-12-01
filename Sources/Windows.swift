@@ -40,8 +40,8 @@ struct WinInfo {
     let name: String   // window title (needs Screen Recording permission, else empty)
 }
 
-func onScreenWindows() -> [WinInfo] {
-    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+func onScreenWindows(_ options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]) -> [WinInfo] {
+    guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID)
         as? [[String: Any]] else { return [] }
     return list.compactMap { d in
         guard (d[kCGWindowLayer as String] as? Int) == 0,

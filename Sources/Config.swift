@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Config
 
-struct Rule: Codable {
+struct Rule: Codable, Equatable {
     var bundleID: String
     /// "web"  = crop to the web page area (browsers)
     /// "top"  = cut a fixed number of points off the top (set `top`)

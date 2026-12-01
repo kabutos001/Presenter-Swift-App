@@ -17,24 +17,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let controller = Controller()
     func applicationDidFinishLaunching(_ notification: Notification) {
-        buildMainMenu()
         controller.start()
-    }
-
-    /// Minimal app menu (left), only for the shortcuts while Presenter is frontmost. Everything else is in the status item.
-    private func buildMainMenu() {
-        let appMenu = NSMenu()
-        let settings = NSMenuItem(title: "Edit Config…", action: #selector(Controller.editConfig), keyEquivalent: ",")
-        settings.target = controller
-        appMenu.addItem(settings)
-        appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide Presenter", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "Quit Presenter", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let appItem = NSMenuItem()
-        appItem.submenu = appMenu
-        let main = NSMenu()
-        main.addItem(appItem)
-        NSApp.mainMenu = main
     }
 }
 

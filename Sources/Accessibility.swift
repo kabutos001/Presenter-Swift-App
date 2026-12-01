@@ -32,12 +32,22 @@ func axSetFrame(_ el: AXUIElement, _ r: CGRect) {
 func axWindow(pid: pid_t, matching b: CGRect) -> AXUIElement? {
     let app = AXUIElementCreateApplication(pid)
     let wins: [AXUIElement] = axAttr(app, kAXWindowsAttribute) ?? []
-    let match = wins.first { w in
-        guard let f = axFrame(w) else { return false }
-        return abs(f.minX - b.minX) < 2 && abs(f.minY - b.minY) < 2
-            && abs(f.width - b.width) < 2 && abs(f.height - b.height) < 2
-    }
+    let match = wins.first { w in axFrame(w).map { framesMatch($0, b) } ?? false }
     return match ?? axAttr(app, kAXFocusedWindowAttribute)
+}
+
+func framesMatch(_ a: CGRect, _ b: CGRect) -> Bool {
+    abs(a.minX - b.minX) < 2 && abs(a.minY - b.minY) < 2
+        && abs(a.width - b.width) < 2 && abs(a.height - b.height) < 2
+}
+
+/// The app's AX main (else focused) window frame. Excludes popups like Safari's tab-hover previews,
+/// which show up in the CG window list as ordinary layer-0 windows.
+func axMainWindowFrame(pid: pid_t) -> CGRect? {
+    let app = AXUIElementCreateApplication(pid)
+    guard let w: AXUIElement = axAttr(app, kAXMainWindowAttribute) ?? axAttr(app, kAXFocusedWindowAttribute)
+    else { return nil }
+    return axFrame(w)
 }
 
 /// Breadth-first search for the page area of a browser window.

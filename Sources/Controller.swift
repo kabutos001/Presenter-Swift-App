@@ -20,20 +20,26 @@ final class Controller: NSObject {
 
     var fitted = Set<CGWindowID>()
     var webCache: (window: CGWindowID, el: AXUIElement, found: Date)?
+    var webInsets: [pid_t: NSEdgeInsets] = [:] // last good page area per browser, as margins from the window edges
 
     var statusItem: NSStatusItem!
+    var appsWindow: NSWindow?
+    var permissionsWindow: NSWindow?
     var iconKey = ""        // what the status icon currently shows; redraw only when it changes
     var hotKey: HotKey?
     var manual: CGWindowID? // window picked via "Present Window"; overrides the rules while open
-    var stopped = false     // "Stop Presenting": black screen until toggled off
+    var stopped = false     // "Hide Screen": black screen until toggled off
     var timer: Timer?
 
-    func start() {
-        // Permissions (each prompts once).
-        let axOpts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(axOpts)
-        if !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
+    var hideOverlay: NSView?
+    var idleOverlay: NSView?
+    var fadeGen = 0             // latest fade; older completions are ignored
+    var awaitingReveal = false  // overlay fades out once the content's first frame is back
 
+    func start() {
+        showPermissionsWindowIfNeeded()
+
+        buildMainMenu()
         buildMenu()
         // ⌃⌥⌘. — three modifiers + period: very unlikely to collide with app shortcuts.
         hotKey = HotKey(keyCode: UInt32(kVK_ANSI_Period), modifiers: UInt32(controlKey | optionKey | cmdKey)) { [weak self] in
@@ -86,8 +92,15 @@ final class Controller: NSObject {
         }
         guard let app = NSWorkspace.shared.frontmostApplication,
               let r = rule(for: app.processIdentifier),
-              let w = wins.first(where: { $0.pid == app.processIdentifier }) else { return nil }
+              let w = frontWindow(of: app.processIdentifier, in: wins) else { return nil }
         return (w, r)
+    }
+
+    /// The app's real main window. While none matches (popup, preview, animation), nil keeps the current one.
+    func frontWindow(of pid: pid_t, in wins: [WinInfo]) -> WinInfo? {
+        let appWins = wins.filter { $0.pid == pid }
+        guard let f = axMainWindowFrame(pid: pid) else { return appWins.first } // no AX info: old behavior
+        return appWins.first { framesMatch($0.bounds, f) }
     }
 
     func rule(for pid: pid_t) -> Rule? {
@@ -98,19 +111,22 @@ final class Controller: NSObject {
     func switchTo(_ w: WinInfo, rule: Rule) async {
         defer { switching = false }
         var win = w
-        if config.fitWindows, !fitted.contains(win.id) {
-            fit(win, crop: cropFor(win, rule: rule))
+        if config.fitWindows, !fitted.contains(win.id), let c = cropFor(win, rule: rule) {
+            fit(win, crop: c)
             fitted.insert(win.id)
             try? await Task.sleep(nanoseconds: 100_000_000)
             win = onScreenWindows().first { $0.id == w.id } ?? win
         }
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+        // Page area unknown yet (e.g. browser's accessibility tree still building): retry next tick
+        // rather than flash the whole window with its tabs.
+        guard let crop = cropFor(win, rule: rule),
+              let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
               let scw = content.windows.first(where: { $0.windowID == win.id })
         else { return }
 
         let filter = SCContentFilter(desktopIndependentWindow: scw)
         let cap = Capture(filter: filter, windowID: win.id, pid: win.pid, rule: rule,
-                          crop: cropFor(win, rule: rule), windowSize: win.bounds.size, fps: config.fps)
+                          crop: crop, windowSize: win.bounds.size, fps: config.fps)
         cap.onFrame = { [weak self] s, c in self?.handleFrame(s, from: c) }
         cap.onStop = { [weak self] c in self?.handleStop(c) }
 
@@ -124,7 +140,7 @@ final class Controller: NSObject {
     }
 
     func handleFrame(_ surface: IOSurface, from c: Capture) {
-        if stopped, c === pending { c.stop(); pending = nil; return } // started just before Stop was clicked
+        if stopped, c === pending { c.stop(); pending = nil; return } // started just before Hide Screen was clicked
         if c === pending {
             current?.stop()
             current = c
@@ -136,6 +152,8 @@ final class Controller: NSObject {
         CATransaction.setDisableActions(true)
         contentLayer.contents = surface
         CATransaction.commit()
+        updateIdle()
+        if awaitingReveal { revealIfReady() }
     }
 
     func handleStop(_ c: Capture) {
@@ -147,12 +165,12 @@ final class Controller: NSObject {
     /// Keep the crop in sync with window resizes / toolbar changes; re-fit if needed.
     func refreshCurrent(_ wins: [WinInfo]) {
         guard let cap = current, let w = wins.first(where: { $0.id == cap.windowID }) else { return }
+        guard let c = cropFor(w, rule: cap.rule) else { return } // keep the current crop
         if config.fitWindows, !fitted.contains(w.id) {
-            fit(w, crop: cropFor(w, rule: cap.rule))
+            fit(w, crop: c)
             fitted.insert(w.id)
             return // pick up the new size on the next tick
         }
-        let c = cropFor(w, rule: cap.rule)
         if !c.equalTo(cap.cropRect) || w.bounds.size != cap.windowSize {
             cap.update(crop: c, windowSize: w.bounds.size)
         }
@@ -160,8 +178,8 @@ final class Controller: NSObject {
 
     // MARK: Cropping & fitting
 
-    /// The part of the window to show, in window-local points.
-    func cropFor(_ w: WinInfo, rule: Rule) -> CGRect {
+    /// The part of the window to show, in window-local points. nil: "web" crop with no page area known yet.
+    func cropFor(_ w: WinInfo, rule: Rule) -> CGRect? {
         let full = CGRect(origin: .zero, size: w.bounds.size)
         func topCrop(_ t: Double) -> CGRect {
             CGRect(x: 0, y: t, width: full.width, height: max(10, full.height - t))
@@ -178,9 +196,19 @@ final class Controller: NSObject {
             }
             if let el, let f = axVisibleFrame(el) {
                 let local = roundedInward(f.offsetBy(dx: -w.bounds.minX, dy: -w.bounds.minY).intersection(full))
-                if local.width > 50 && local.height > 50 { return local }
+                if local.width > 50 && local.height > 50 {
+                    webInsets[w.pid] = NSEdgeInsets(top: local.minY, left: local.minX,
+                                                    bottom: full.maxY - local.maxY, right: full.maxX - local.maxX)
+                    return local
+                }
             }
-            return rule.top.map(topCrop) ?? full
+            // No page area right now (new-tab Start Page, page loading, tab switching): reuse the last good margins.
+            if let i = webInsets[w.pid] {
+                let r = CGRect(x: i.left, y: i.top, width: full.width - i.left - i.right,
+                               height: full.height - i.top - i.bottom)
+                if r.width > 50 && r.height > 50 { return r }
+            }
+            return rule.top.map(topCrop)
         default:
             return full
         }
@@ -221,6 +249,7 @@ final class Controller: NSObject {
             contentLayer.contentsGravity = .resizeAspect
             contentLayer.backgroundColor = NSColor.black.cgColor
             view.layer?.addSublayer(contentLayer)
+            addOverlays(to: view)
             w.contentView = view
             outputWindow = w
         }
@@ -238,9 +267,7 @@ final class Controller: NSObject {
     func hideOutput() {
         guard outputWindow?.isVisible == true || current != nil || pending != nil else { return }
         outputWindow?.orderOut(nil)
-        current?.stop(); pending?.stop()
-        current = nil; pending = nil
-        contentLayer.contents = nil
+        blackout()
         fitted.removeAll()
     }
 }
