@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - Config
-
 struct Rule: Codable, Equatable {
     var bundleID: String
     /// "web"  = crop to the web page area (browsers)

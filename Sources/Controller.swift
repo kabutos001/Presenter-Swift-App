@@ -1,11 +1,8 @@
-// Main loop: picks the window to show, runs its capture, crops/fits it, owns the output window.
-
 import AppKit
 import Carbon.HIToolbox
 import ScreenCaptureKit
 
-// MARK: - Controller
-
+/// Picks the window to show, runs its capture, crops/fits it, and owns the output window.
 @MainActor
 final class Controller: NSObject {
     var config = loadConfig()
@@ -41,7 +38,7 @@ final class Controller: NSObject {
 
         buildMainMenu()
         buildMenu()
-        // ⌃⌥⌘. — three modifiers + period: very unlikely to collide with app shortcuts.
+        // ⌃⌥⌘.
         hotKey = HotKey(keyCode: UInt32(kVK_ANSI_Period), modifiers: UInt32(controlKey | optionKey | cmdKey)) { [weak self] in
             self?.toggleStopped()
         }
@@ -96,11 +93,12 @@ final class Controller: NSObject {
         return (w, r)
     }
 
-    /// The app's real main window. While none matches (popup, preview, animation), nil keeps the current one.
+    /// The app's main window. nil (popup in front, app not answering) keeps the current one.
     func frontWindow(of pid: pid_t, in wins: [WinInfo]) -> WinInfo? {
         let appWins = wins.filter { $0.pid == pid }
-        guard let f = axMainWindowFrame(pid: pid) else { return appWins.first } // no AX info: old behavior
-        return appWins.first { framesMatch($0.bounds, f) }
+        guard AXIsProcessTrusted() else { return appWins.first } // no AX permission: front window
+        guard let frames = axContentWindowFrames(pid: pid) else { return nil }
+        return appWins.first { w in frames.contains { framesMatch(w.bounds, $0) } }
     }
 
     func rule(for pid: pid_t) -> Rule? {

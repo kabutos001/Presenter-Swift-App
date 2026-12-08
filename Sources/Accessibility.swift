@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: - Accessibility helpers
-
 func axAttr<T>(_ el: AXUIElement, _ name: String) -> T? {
     var v: CFTypeRef?
     guard AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success else { return nil }
@@ -41,13 +39,21 @@ func framesMatch(_ a: CGRect, _ b: CGRect) -> Bool {
         && abs(a.width - b.width) < 2 && abs(a.height - b.height) < 2
 }
 
-/// The app's AX main (else focused) window frame. Excludes popups like Safari's tab-hover previews,
-/// which show up in the CG window list as ordinary layer-0 windows.
-func axMainWindowFrame(pid: pid_t) -> CGRect? {
+/// System open/save panels and Office's start gallery. Matched by identifier: subroles are unreliable
+/// (Safari reports AXDialog for ordinary windows).
+func axIsFilePicker(_ w: AXUIElement) -> Bool {
+    let id: String? = axAttr(w, kAXIdentifierAttribute)
+    return ["open-panel", "save-panel", "DocStage"].contains(id ?? "")
+}
+
+/// Frames of the windows worth presenting: the AX main (else focused) window, else all windows, minus file pickers.
+/// The CG window list alone can't tell popups (Safari's tab previews) from real windows.
+/// nil while the app isn't answering (launching, busy).
+func axContentWindowFrames(pid: pid_t) -> [CGRect]? {
     let app = AXUIElementCreateApplication(pid)
-    guard let w: AXUIElement = axAttr(app, kAXMainWindowAttribute) ?? axAttr(app, kAXFocusedWindowAttribute)
-    else { return nil }
-    return axFrame(w)
+    guard let wins: [AXUIElement] = axAttr(app, kAXWindowsAttribute) else { return nil }
+    let main: AXUIElement? = axAttr(app, kAXMainWindowAttribute) ?? axAttr(app, kAXFocusedWindowAttribute)
+    return (main.map { [$0] } ?? wins).filter { !axIsFilePicker($0) }.compactMap(axFrame)
 }
 
 /// Height of the chrome stacked at the top of a window: starts at `titleBar` and grows over every bar

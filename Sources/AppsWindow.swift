@@ -1,5 +1,3 @@
-// "Presented Apps" window: add apps with open windows to the config, remove them, set their crop.
-
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -86,7 +84,7 @@ final class AppsModel {
     func apply() {
         controller.config.rules = rules
         saveConfig(controller.config)
-        controller.reloadConfig() // applies live, no restart
+        controller.reloadConfig()
         saved = rules
         controller.appsWindow?.close()
     }
@@ -329,7 +327,6 @@ extension Controller {
     }
 }
 
-/// Window for a SwiftUI view.
 @MainActor func hostWindow<V: View>(_ view: V, title: String) -> NSWindow {
     let host = NSHostingController(rootView: view)
     host.sceneBridgingOptions = []

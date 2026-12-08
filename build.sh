@@ -15,15 +15,27 @@ swiftc -O -parse-as-library -target "${ARCH}-apple-macos14.0" \
     Sources/*.swift -o "$APP/Contents/MacOS/Presenter"
 cp Info.plist "$APP/Contents/Info.plist"
 
-# App icon: AppIcon.png (1024x1024) -> AppIcon.icns
+# App icon: AppIcon.png (1024x1024, squircle drawn at 824 with margin) -> Icon Composer icon.
+# A plain .icns gets shrunk into a gray tile by macOS 26+; a compiled .icon is shown full size.
 if [[ -f AppIcon.png ]]; then
-    ICONSET="$(mktemp -d)/AppIcon.iconset"
-    mkdir -p "$ICONSET" "$APP/Contents/Resources"
-    for s in 16 32 128 256 512; do
-        sips -z $s $s AppIcon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
-        sips -z $((s*2)) $((s*2)) AppIcon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
-    done
-    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+    ICON="$(mktemp -d)/AppIcon.icon"
+    mkdir -p "$ICON/Assets" "$APP/Contents/Resources"
+    sips -c 824 824 AppIcon.png --out "$ICON/Assets/art.png" >/dev/null   # drop the margin/shadow
+    sips -z 1024 1024 "$ICON/Assets/art.png" >/dev/null
+    cat > "$ICON/icon.json" <<'JSON'
+{
+  "fill" : { "automatic-gradient" : "srgb:0.13,0.15,0.40,1.0" },
+  "groups" : [ {
+    "layers" : [ { "glass" : false, "image-name" : "art.png", "name" : "art" } ],
+    "shadow" : { "kind" : "none", "opacity" : 0 },
+    "translucency" : { "enabled" : false, "value" : 0.5 }
+  } ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}
+JSON
+    # writes Assets.car (new look) + AppIcon.icns (fallback for older macOS)
+    xcrun actool "$ICON" --compile "$PWD/$APP/Contents/Resources" --app-icon AppIcon --platform macosx \
+        --minimum-deployment-target 14.0 --output-partial-info-plist "$ICON.plist" >/dev/null || { echo "actool failed: icon not compiled" >&2; exit 1; }
 fi
 
 # Ad-hoc signature by default; set SIGN_IDENTITY="Apple Development: …" to keep permissions across rebuilds.

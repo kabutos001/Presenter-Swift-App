@@ -5,7 +5,6 @@
 import AppKit
 
 extension Controller {
-    /// Dark blue-grey with a big dimmed symbol and a line of text, centered.
     func makeOverlay(symbol: String, text: String, visible: Bool, z: CGFloat) -> NSView {
         let v = NSView()
         v.autoresizingMask = [.width, .height]

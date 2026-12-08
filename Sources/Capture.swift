@@ -3,8 +3,6 @@ import CoreMedia
 import CoreVideo
 import ScreenCaptureKit
 
-// MARK: - Capture of one window
-
 final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let windowID: CGWindowID
     let pid: pid_t

@@ -1,5 +1,3 @@
-// Menus: the status item (right side: presenting) and the app menu (left side: config).
-
 import AppKit
 
 extension Controller {
@@ -8,7 +6,7 @@ extension Controller {
     /// Status item menu (right side, always visible). Rebuilt each time it opens (menuNeedsUpdate),
     /// so the window list and checkmarks are current.
     func buildMenu() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength) // fixed: button.image is nil while the symbol view shows
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength) // not variable: button.image is nil while the symbol view shows
         statusItem.isVisible = true // macOS persists isVisible across launches; never inherit a hidden state
         if let button = statusItem.button {
             let v = StatusSymbolView(frame: button.bounds)
@@ -150,11 +148,7 @@ extension Controller {
         return manual == nil ? "Showing: \(name)" : "Showing: \(name) (picked)"
     }
 
-    /// Status item icon — the presenting state, nothing more:
-    /// • app icon  → that app's window is visible on the external display
-    /// • red tv.slash.fill  → Hide Screen is on (takes precedence)
-    /// • grey tv.slash.fill → anything else (no display, nothing to show, …)
-    /// grey ↔ red: down-up replace into the new color (StatusSymbolView).
+    /// Status item icon: the presented app's icon, a red tv.slash while Hide Screen is on, a grey one otherwise.
     func updateStatus() {
         let pid = current?.pid ?? 0
         let key = "\(pid) \(stopped)"
@@ -162,7 +156,6 @@ extension Controller {
         iconKey = key
         button.setAccessibilityLabel("Presenter — \(statusText())")
         let symbol = button.subviews.lazy.compactMap { $0 as? StatusSymbolView }.first
-        // Stopped wins over everything: red, so it's obvious why the screen is black.
         if !stopped, let icon = small(NSRunningApplication(processIdentifier: pid)?.icon, 18) {
             button.image = icon
             symbol?.isHidden = true
@@ -247,8 +240,7 @@ extension Controller: NSMenuDelegate {
     }
 }
 
-/// Status item tv.slash. Grey ↔ red replaces the symbol with itself in the new color (off-up).
-/// A slash-only redraw needs a magic replace, which same-symbol and outline tv ↔ tv.slash both fall back from; tv.fill ↔ tv.slash.fill does it.
+/// The status item's tv.slash symbol; grey ↔ red animates as a replace transition.
 final class StatusSymbolView: NSImageView {
     private var red: Bool?
 

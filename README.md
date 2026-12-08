@@ -28,7 +28,6 @@ On first launch, a window explains the two permissions Presenter needs, **Screen
 
 - **Hide Screen** / **Show Screen**: black out the external display, and bring it back. <kbd>⌃⌥⌘.</kbd> works from anywhere.
 - **Present Window**: show any on-screen window right away, or go back to following the rules.
-- **Config Apps**: bring one of the configured apps to the front.
 
 The icon shows what the external display is doing:
 
@@ -43,6 +42,8 @@ The icon shows what the external display is doing:
 - **Presented Apps** (<kbd>⌘,</kbd>): add and remove apps, and choose how each one is cropped. Search by name or bundle ID, and switch **Open Windows** to **All** to see every window and running app. **Apply** takes effect right away. **Config File** opens or reloads the JSON file.
 - **Display**: choose which external screen to present on.
 - **Fit Windows to Display Shape**.
+
+The **Config Apps** menu next to it brings one of the configured apps to the front.
 
 ## Config
 
@@ -67,3 +68,11 @@ The config file is `~/Library/Application Support/Presenter/config.json`. Presen
 | `"none"` | Show the whole window                      |
 
 To find an app's bundle ID, run `osascript -e 'id of app "AppName"'`.
+
+## How it works
+
+- **Choosing the window.** Presenter follows the frontmost app. If that app has a rule, its main window (as reported by Accessibility) is shown; otherwise the external display keeps what it had. Apps are matched by bundle ID, so closing and reopening windows needs no setup.
+- **File pickers are skipped.** Open/save panels and Office's start gallery are never presented or resized, so the display only changes once a document is open.
+- **Hard cuts.** A new capture replaces the old one only once its first frame has arrived.
+- **Browser crop.** The page area comes from the browser's accessibility tree (`AXWebArea`). While it is unavailable (page loading, new tab), the last known margins are reused.
+- **Hide Screen.** An overlay fades over the output, and the capture behind it stops once it is covered.

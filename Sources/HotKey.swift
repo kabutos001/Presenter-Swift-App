@@ -1,7 +1,5 @@
 import Carbon.HIToolbox
 
-// MARK: - Global hotkey
-
 /// System-wide keyboard shortcut via Carbon's RegisterEventHotKey (no extra permission needed).
 /// Registered keys are swallowed before they reach any app.
 final class HotKey {
