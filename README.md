@@ -76,3 +76,41 @@ To find an app's bundle ID, run `osascript -e 'id of app "AppName"'`.
 - **Hard cuts.** A new capture replaces the old one only once its first frame has arrived.
 - **Browser crop.** The page area comes from the browser's accessibility tree (`AXWebArea`). While it is unavailable (page loading, new tab), the last known margins are reused.
 - **Hide Screen.** An overlay fades over the output, and the capture behind it stops once it is covered.
+
+## Development
+
+There is no Xcode project, Swift package, or test suite. `build.sh` compiles all of `Sources/*.swift` with one `swiftc` call, targeting macOS 14 against the installed SDK, so newer API needs an `#available` check. A build should finish without warnings.
+
+**Building vs. installing.** Use `./build.sh` to check that a change compiles. `./build.sh install` also quits the running app, replaces the copy in `/Applications`, and resets its permissions, which then have to be granted again by hand. Coding agents should stop at `./build.sh` and leave installing, and all visual checks, to the user.
+
+**Debugging.** `NSLog` text appears as `<private>` in the system log, so log with `Logger` and mark values public:
+
+```swift
+import os
+Logger().notice("Presenter: \(value, privacy: .public)")
+```
+
+```sh
+/usr/bin/log show --last 10m --predicate 'process == "Presenter"' --style compact
+```
+
+Only the installed app has Accessibility permission. A terminal or coding agent cannot inspect other apps' windows, so questions about window behaviour are answered by logging from the app, installing, and reproducing. Remove debug logging afterwards.
+
+When behaviour changes after a macOS or Xcode update, read the SDK headers first: `$(xcrun --show-sdk-path)/System/Library/Frameworks/AppKit.framework/Headers`.
+
+**Source layout**
+
+| File                  | Contents                                                                  |
+| --------------------- | ------------------------------------------------------------------------- |
+| `Controller.swift`    | Main loop (every 0.25 s): window choice, capture switching, crop and fit  |
+| `Accessibility.swift` | Accessibility helpers: main window, file-picker filter, browser page area |
+| `Capture.swift`       | One ScreenCaptureKit stream per window                                    |
+| `StatusMenu.swift`    | Menu bar item and app menu                                                |
+| `AppsWindow.swift`    | Presented Apps window                                                     |
+| `Permissions.swift`   | Permissions window                                                        |
+| `HideScreen.swift`    | Hide Screen and idle overlays                                             |
+| `Config.swift`        | Config file loading and saving                                            |
+| `Windows.swift`       | Screens and the on-screen window list                                     |
+| `HotKey.swift`        | Global shortcut                                                           |
+
+**Conventions.** Comments only where the code cannot explain itself, such as platform quirks and non-obvious reasons; design notes and history belong in this file. Prefer the smallest change that works.
