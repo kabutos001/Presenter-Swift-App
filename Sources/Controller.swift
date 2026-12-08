@@ -186,7 +186,7 @@ final class Controller: NSObject {
         }
         switch rule.crop {
         case "top":
-            return topCrop(rule.top ?? 0)
+            return topCrop(rule.top ?? axChromeHeight(pid: w.pid, bounds: w.bounds))
         case "web":
             var el: AXUIElement?
             if let c = webCache, c.window == w.id, Date().timeIntervalSince(c.found) < 2 { el = c.el }

@@ -24,6 +24,7 @@ extension Controller {
     private func item(_ title: String, _ action: Selector?) -> NSMenuItem {
         let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
         i.target = self
+        if #available(macOS 27.0, *) { i.preferredImageVisibility = .visible } // macOS 27 hides menu item images by default
         return i
     }
 
@@ -67,22 +68,6 @@ extension Controller {
         windowsItem.submenu = windows
         menu.addItem(windowsItem)
 
-        // Config Apps ▸ the rules; clicking one brings that app to the front (which presents it).
-        let apps = NSMenu()
-        let shownID = current.flatMap { NSRunningApplication(processIdentifier: $0.pid)?.bundleIdentifier }
-        for (n, r) in config.rules.enumerated() {
-            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: r.bundleID)
-            let name = url.map { FileManager.default.displayName(atPath: $0.path) } ?? "\(r.bundleID) (not installed)"
-            let i = item(name, url == nil ? nil : #selector(openRuleApp(_:)))
-            i.tag = n
-            i.image = url.map { small(NSWorkspace.shared.icon(forFile: $0.path)) } ?? nil
-            i.state = r.bundleID == shownID ? .on : .off
-            apps.addItem(i)
-        }
-        let appsItem = NSMenuItem(title: "Config Apps", action: nil, keyEquivalent: "")
-        appsItem.submenu = apps
-        menu.addItem(appsItem)
-
         menu.addItem(.separator())
         // No target: goes to NSApp via the responder chain.
         menu.addItem(withTitle: "Quit Presenter", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
@@ -114,13 +99,32 @@ extension Controller {
         editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
 
+        let appsMenu = NSMenu(title: "Config Apps")
+        appsMenu.delegate = self // filled in menuNeedsUpdate
+
         let main = NSMenu()
-        for m in [appMenu, fileMenu, editMenu] {
+        for m in [appMenu, fileMenu, editMenu, appsMenu] {
             let i = NSMenuItem()
             i.submenu = m
             main.addItem(i)
         }
         NSApp.mainMenu = main
+    }
+
+    /// Config Apps ▸ the rules; clicking one brings that app to the front (which presents it).
+    private func fillApps(_ apps: NSMenu) {
+        apps.removeAllItems()
+        let shownID = current.flatMap { NSRunningApplication(processIdentifier: $0.pid)?.bundleIdentifier }
+        for (n, r) in config.rules.enumerated() {
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: r.bundleID)
+            let name = url.map { FileManager.default.displayName(atPath: $0.path) } ?? "\(r.bundleID) (not installed)"
+            let i = item(name, url == nil ? nil : #selector(openRuleApp(_:)))
+            i.tag = n
+            i.image = url.map { small(NSWorkspace.shared.icon(forFile: $0.path)) } ?? nil
+            i.state = r.bundleID == shownID ? .on : .off
+            apps.addItem(i)
+        }
+        if config.rules.isEmpty { apps.addItem(item("No apps yet", nil)) }
     }
 
     /// Display ▸ which external screen to present on.
@@ -237,7 +241,9 @@ extension Controller {
 
 extension Controller: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
-        if menu === statusItem.menu { fill(menu) } else { fillDisplays(menu) }
+        if menu === statusItem.menu { fill(menu) }
+        else if menu.title == "Config Apps" { fillApps(menu) }
+        else { fillDisplays(menu) }
     }
 }
 

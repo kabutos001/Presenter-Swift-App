@@ -1,5 +1,6 @@
 // Permissions window: explains both permissions before macOS asks, one at a time, and shows live status.
 
+import Combine
 import SwiftUI
 
 struct PermissionsView: View {

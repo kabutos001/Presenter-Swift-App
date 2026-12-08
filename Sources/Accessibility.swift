@@ -1,4 +1,4 @@
-import ApplicationServices
+import AppKit
 
 // MARK: - Accessibility helpers
 
@@ -48,6 +48,27 @@ func axMainWindowFrame(pid: pid_t) -> CGRect? {
     guard let w: AXUIElement = axAttr(app, kAXMainWindowAttribute) ?? axAttr(app, kAXFocusedWindowAttribute)
     else { return nil }
     return axFrame(w)
+}
+
+/// Height of the chrome stacked at the top of a window: starts at `titleBar` and grows over every bar
+/// (window-local frames, y down) that begins inside or right below what is already covered.
+func chromeHeight(titleBar: Double, bars: [CGRect]) -> Double {
+    bars.sorted { $0.minY < $1.minY }.reduce(titleBar) { h, f in f.minY <= h + 2 ? max(h, f.maxY) : h }
+}
+
+/// Auto "Trim Top": title bar + toolbar + tab bar of the window, in points.
+/// ponytail: only sees standard AXToolbar/AXTabGroup bars; app-drawn chrome (ribbons, format bars) needs a manual value.
+func axChromeHeight(pid: pid_t, bounds: CGRect) -> Double {
+    guard let win = axWindow(pid: pid, matching: bounds) else { return 0 }
+    let fullScreen: Bool = axAttr(win, "AXFullScreen") ?? false
+    let titleBar = fullScreen ? 0 : NSWindow.frameRect(forContentRect: .zero, styleMask: .titled).height
+    let kids: [AXUIElement] = axAttr(win, kAXChildrenAttribute) ?? []
+    let bars = kids.compactMap { el -> CGRect? in
+        let role: String? = axAttr(el, kAXRoleAttribute)
+        guard role == "AXToolbar" || role == "AXTabGroup" else { return nil }
+        return axFrame(el)?.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
+    }
+    return min(chromeHeight(titleBar: titleBar, bars: bars), bounds.height / 2)
 }
 
 /// Breadth-first search for the page area of a browser window.

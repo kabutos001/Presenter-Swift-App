@@ -5,7 +5,7 @@ import Foundation
 struct Rule: Codable, Equatable {
     var bundleID: String
     /// "web"  = crop to the web page area (browsers)
-    /// "top"  = cut a fixed number of points off the top (set `top`)
+    /// "top"  = cut points off the top: `top` if set, else the detected title bar + toolbar height
     /// "none" = whole window
     var crop: String
     /// Points to cut off the top for crop == "top"; also the fallback for "web" if no page area is found.

@@ -163,13 +163,17 @@ struct AppsView: View {
                     HStack {
                         Text("Open Windows")
                         Spacer()
-                        Picker("View", selection: $model.showAll) {
-                            Text("Simple").tag(false)
-                            Text("All").tag(true)
+                        if #available(macOS 26, *) {
+                            GlassSwitch(on: $model.showAll, off: "Simple", onLabel: "All")
+                        } else {
+                            Picker("View", selection: $model.showAll) {
+                                Text("Simple").tag(false)
+                                Text("All").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .fixedSize()
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
                     }
                 }
             }
@@ -205,6 +209,55 @@ struct AppsView: View {
     }
 }
 
+/// Two-way switch drawn in Liquid Glass: both halves are glass, the selected one is accent-tinted.
+@available(macOS 26, *)
+private struct GlassSwitch: View {
+    @Binding var on: Bool
+    let off: String, onLabel: String
+    @State private var width: CGFloat = 0   // whole control
+    @State private var dragX: CGFloat?      // pointer x while dragging
+
+    var body: some View {
+        let half = width / 2
+        // Thumb's leading edge: follows the pointer while dragging, otherwise rests on the selection.
+        let x = dragX.map { min(max($0 - half / 2, 0), half) } ?? (on ? half : 0)
+        let lit = x > half / 2              // which label the thumb is mostly over
+        HStack(spacing: 0) {
+            ForEach([false, true], id: \.self) { value in
+                ZStack {                    // hidden copies keep both segments the same width
+                    Text(off).hidden()
+                    Text(onLabel).hidden()
+                    Text(value ? onLabel : off).foregroundStyle(lit == value ? .white : .primary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 5)
+            }
+        }
+        .background(alignment: .leading) {
+            Color.clear
+                .frame(width: max(half - 4, 0))
+                .glassEffect(.regular.tint(.accentColor).interactive(), in: .capsule)
+                .padding(2)
+                .scaleEffect(dragX == nil ? 1 : 1.08)
+                .offset(x: x)
+        }
+        .background(.quaternary, in: .capsule)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .contentShape(.capsule)
+        .gesture(
+            DragGesture(minimumDistance: 0)   // 0 so a plain click selects too
+                .onChanged { g in withAnimation(.interactiveSpring) { dragX = g.location.x } }
+                .onEnded { g in withAnimation(.snappy) { on = g.location.x > half; dragX = nil } }
+        )
+        .accessibilityRepresentation {
+            Picker("View", selection: $on) {
+                Text(off).tag(false)
+                Text(onLabel).tag(true)
+            }
+        }
+    }
+}
+
 private func appURL(_ id: String) -> URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) }
 private func appName(_ id: String) -> String? { appURL(id).map { FileManager.default.displayName(atPath: $0.path) } }
 
@@ -220,11 +273,16 @@ private struct RuleRow: View {
                      detail: url == nil ? "Not installed" : rule.bundleID)
             Spacer()
             if rule.crop == "top" {
-                TextField("Points", value: Binding(get: { rule.top ?? 0 }, set: { rule.top = $0 }), format: .number)
-                    .labelsHidden()
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 48)
-                Text("pt").foregroundStyle(.secondary)
+                if rule.top != nil {
+                    TextField("Points", value: Binding(get: { rule.top ?? 0 }, set: { rule.top = $0 }), format: .number)
+                        .labelsHidden()
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 48)
+                    Text("pt").foregroundStyle(.secondary)
+                }
+                Toggle("Auto", isOn: Binding(get: { rule.top == nil }, set: { rule.top = $0 ? nil : 0 }))
+                    .toggleStyle(.checkbox)
+                    .help("Detect the title bar and toolbar height automatically")
             }
             Picker("Show", selection: $rule.crop) {
                 Text("Whole Window").tag("none")
