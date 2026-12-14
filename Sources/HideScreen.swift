@@ -4,12 +4,14 @@
 
 import AppKit
 
+let overlayColor = NSColor(srgbRed: 0.08, green: 0.09, blue: 0.12, alpha: 1)
+
 extension Controller {
     func makeOverlay(symbol: String, text: String, visible: Bool, z: CGFloat) -> NSView {
         let v = NSView()
         v.autoresizingMask = [.width, .height]
         v.wantsLayer = true
-        v.layer?.backgroundColor = NSColor(srgbRed: 0.08, green: 0.09, blue: 0.12, alpha: 1).cgColor
+        v.layer?.backgroundColor = overlayColor.cgColor
         v.layer?.zPosition = z // above contentLayer
         v.alphaValue = visible ? 1 : 0
 
@@ -73,6 +75,7 @@ extension Controller {
     func revealIfReady() {
         guard awaitingReveal, !stopped else { return }
         awaitingReveal = false
+        syncMirror()
         fadeOverlay(hide: false)
     }
 
@@ -80,6 +83,7 @@ extension Controller {
         current?.stop(); pending?.stop()
         current = nil; pending = nil
         contentLayer.contents = nil
+        syncMirror()
         updateIdle()
     }
 }

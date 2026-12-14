@@ -9,6 +9,9 @@ final class Controller: NSObject {
 
     var outputWindow: NSWindow?
     let contentLayer = CALayer()
+    var mirrorWindow: NSPanel?
+    let mirrorLayer = CALayer()
+    var mirrorIcon: NSImageView?
 
     var current: Capture?
     var pending: Capture?
@@ -60,7 +63,9 @@ final class Controller: NSObject {
     // MARK: Main loop
 
     func tick() {
-        guard let ext = externalScreen(config.display) else { hideOutput(); updateStatus(); return }
+        let ext = externalScreen(config.display)
+        updateMirror(for: ext)
+        guard let ext else { hideOutput(); updateStatus(); return }
         showOutput(on: ext)
 
         if let p = pending, Date().timeIntervalSince(pendingSince) > 3 {
@@ -149,6 +154,7 @@ final class Controller: NSObject {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         contentLayer.contents = surface
+        syncMirror()
         CATransaction.commit()
         updateIdle()
         if awaitingReveal { revealIfReady() }
@@ -193,7 +199,12 @@ final class Controller: NSObject {
                 webCache = el.map { (w.id, $0, Date()) }
             }
             if let el, let f = axVisibleFrame(el) {
-                let local = roundedInward(f.offsetBy(dx: -w.bounds.minX, dy: -w.bounds.minY).intersection(full))
+                // Measure from the page's own AX window: during a space swipe the window list's bounds and the
+                // AX frames disagree about x, which would clip the page. Same size = it is this window.
+                var origin = w.bounds.origin
+                if let axWin: AXUIElement = axAttr(el, kAXWindowAttribute), let wf = axFrame(axWin),
+                   abs(wf.width - full.width) < 2, abs(wf.height - full.height) < 2 { origin = wf.origin }
+                let local = roundedInward(f.offsetBy(dx: -origin.x, dy: -origin.y).intersection(full))
                 if local.width > 50 && local.height > 50 {
                     webInsets[w.pid] = NSEdgeInsets(top: local.minY, left: local.minX,
                                                     bottom: full.maxY - local.maxY, right: full.maxX - local.maxX)

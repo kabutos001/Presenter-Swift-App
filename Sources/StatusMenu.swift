@@ -65,6 +65,9 @@ extension Controller {
         let windowsItem = NSMenuItem(title: "Present Window", action: nil, keyEquivalent: "")
         windowsItem.submenu = windows
         menu.addItem(windowsItem)
+        let mirror = item("Mirror on Laptop", #selector(toggleMirror))
+        mirror.state = config.mirror != false ? .on : .off
+        menu.addItem(mirror)
 
         menu.addItem(.separator())
         // No target: goes to NSApp via the responder chain.
@@ -196,6 +199,7 @@ extension Controller {
                 self?.revealIfReady() // capture failed to start: reveal anyway
             }
         }
+        syncMirror()
         updateStatus()
     }
 

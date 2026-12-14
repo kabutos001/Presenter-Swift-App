@@ -28,6 +28,7 @@ On first launch, a window explains the two permissions Presenter needs, **Screen
 
 - **Hide Screen** / **Show Screen**: black out the external display, and bring it back. <kbd>⌃⌥⌘.</kbd> works from anywhere.
 - **Present Window**: show any on-screen window right away, or go back to following the rules.
+- **Mirror on Laptop**: a small preview of the external display, bottom left on the laptop screen. Drag it anywhere, double-click it to hide or show the screen. While nothing is showing or Hide Screen is on, it shows that screen's icon instead.
 
 The icon shows what the external display is doing:
 
@@ -109,6 +110,7 @@ When behaviour changes after a macOS or Xcode update, read the SDK headers first
 | `AppsWindow.swift`    | Presented Apps window                                                     |
 | `Permissions.swift`   | Permissions window                                                        |
 | `HideScreen.swift`    | Hide Screen and idle overlays                                             |
+| `Mirror.swift`        | Mirror on Laptop preview panel                                            |
 | `Config.swift`        | Config file loading and saving                                            |
 | `Windows.swift`       | Screens and the on-screen window list                                     |
 | `HotKey.swift`        | Global shortcut                                                           |

@@ -16,6 +16,8 @@ struct Config: Codable {
     var fps: Int
     /// Display to present on (CGDirectDisplayID), picked in the menu. nil / not connected = first external.
     var display: UInt32?
+    /// Preview of the output on the laptop screen. nil = on.
+    var mirror: Bool?
 }
 
 let defaultConfig = Config(
