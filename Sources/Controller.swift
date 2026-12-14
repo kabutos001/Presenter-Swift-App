@@ -19,6 +19,7 @@ final class Controller: NSObject {
     var switching = false
 
     var fitted = Set<CGWindowID>()
+    var seenCrop: [CGRect] = [] // crop and window size on the previous tick
     var webCache: (window: CGWindowID, el: AXUIElement, found: Date)?
     var webInsets: [pid_t: NSEdgeInsets] = [:] // last good page area per browser, as margins from the window edges
 
@@ -170,15 +171,20 @@ final class Controller: NSObject {
     func refreshCurrent(_ wins: [WinInfo]) {
         guard let cap = current, let w = wins.first(where: { $0.id == cap.windowID }) else { return }
         guard let c = cropFor(w, rule: cap.rule) else { return } // keep the current crop
+        // Follow a change only once it has held for two ticks: geometry in motion (space swipe, rubber-band
+        // scrolling, toolbar sliding in, live resize) would otherwise reach the output as 0.25 s steps.
+        let now = [c, CGRect(origin: .zero, size: w.bounds.size)]
+        defer { seenCrop = now }
         if config.fitWindows, !fitted.contains(w.id) {
             fit(w, crop: c)
             fitted.insert(w.id)
             return // pick up the new size on the next tick
         }
-        if !c.equalTo(cap.cropRect) || w.bounds.size != cap.windowSize {
+        if now == seenCrop, !c.equalTo(cap.cropRect) || w.bounds.size != cap.windowSize {
             cap.update(crop: c, windowSize: w.bounds.size)
         }
     }
+
 
     // MARK: Cropping & fitting
 
@@ -198,7 +204,7 @@ final class Controller: NSObject {
                 el = locateWebArea(pid: w.pid, bounds: w.bounds)
                 webCache = el.map { (w.id, $0, Date()) }
             }
-            if let el, let f = axVisibleFrame(el) {
+            if !axHasSheet(pid: w.pid, bounds: w.bounds), let el, let f = axVisibleFrame(el) {
                 // Measure from the page's own AX window: during a space swipe the window list's bounds and the
                 // AX frames disagree about x, which would clip the page. Same size = it is this window.
                 var origin = w.bounds.origin

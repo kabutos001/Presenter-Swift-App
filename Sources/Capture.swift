@@ -41,6 +41,8 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
         c.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, fps)))
         c.queueDepth = 5
         c.showsCursor = true
+        // A full-screen window's toolbar is a child window parked above it; captured along, it shifts the picture down.
+        if #available(macOS 14.2, *) { c.includeChildWindows = false }
         return c
     }
 

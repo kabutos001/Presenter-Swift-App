@@ -46,6 +46,14 @@ func axIsFilePicker(_ w: AXUIElement) -> Bool {
     return ["open-panel", "save-panel", "DocStage"].contains(id ?? "")
 }
 
+/// A sheet (print, save) is attached to the window. While printing, a browser lays the page out at paper width,
+/// so the page area it reports then is not the one on screen.
+func axHasSheet(pid: pid_t, bounds: CGRect) -> Bool {
+    guard let win = axWindow(pid: pid, matching: bounds) else { return false }
+    let kids: [AXUIElement] = axAttr(win, kAXChildrenAttribute) ?? []
+    return kids.contains { (axAttr($0, kAXRoleAttribute) as String?) == (kAXSheetRole as String) }
+}
+
 /// Frames of the windows worth presenting: the AX main (else focused) window, else all windows, minus file pickers.
 /// The CG window list alone can't tell popups (Safari's tab previews) from real windows.
 /// nil while the app isn't answering (launching, busy).

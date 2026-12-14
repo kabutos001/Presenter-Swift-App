@@ -75,7 +75,9 @@ To find an app's bundle ID, run `osascript -e 'id of app "AppName"'`.
 - **Choosing the window.** Presenter follows the frontmost app. If that app has a rule, its main window (as reported by Accessibility) is shown; otherwise the external display keeps what it had. Apps are matched by bundle ID, so closing and reopening windows needs no setup.
 - **File pickers are skipped.** Open/save panels and Office's start gallery are never presented or resized, so the display only changes once a document is open.
 - **Hard cuts.** A new capture replaces the old one only once its first frame has arrived.
-- **Browser crop.** The page area comes from the browser's accessibility tree (`AXWebArea`). While it is unavailable (page loading, new tab), the last known margins are reused.
+- **Browser crop.** The page area comes from the browser's accessibility tree (`AXWebArea`). While it is unavailable (page loading, new tab) or a sheet such as the print dialog is open, the last known margins are reused.
+- **Full screen.** A full-screen window keeps its toolbar in a separate child window. Child windows are left out of the capture (macOS 14.2 and later), so the toolbar stays hidden until it slides in.
+- **Settled crops.** A running capture follows a changed crop or window size only once it was the same on two ticks in a row, so geometry in motion (space swipes, rubber-band scrolling, live resizing) never reaches the display.
 - **Hide Screen.** An overlay fades over the output, and the capture behind it stops once it is covered.
 
 ## Development
