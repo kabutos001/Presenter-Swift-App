@@ -20,17 +20,6 @@ func externalScreen(_ preferred: CGDirectDisplayID? = nil) -> NSScreen? {
     return all.first { $0.displayID == preferred } ?? all.first
 }
 
-/// AppKit rect (origin bottom-left of primary screen) -> global top-left coordinates (CG / Accessibility).
-func toTopLeft(_ r: CGRect) -> CGRect {
-    let h = NSScreen.screens.first?.frame.height ?? 0
-    return CGRect(x: r.minX, y: h - r.maxY, width: r.width, height: r.height)
-}
-
-func roundedInward(_ r: CGRect) -> CGRect {
-    let x0 = ceil(r.minX), y0 = ceil(r.minY), x1 = floor(r.maxX), y1 = floor(r.maxY)
-    return CGRect(x: x0, y: y0, width: max(0, x1 - x0), height: max(0, y1 - y0))
-}
-
 // MARK: - Window list (front to back)
 
 struct WinInfo {

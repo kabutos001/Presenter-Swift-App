@@ -39,7 +39,8 @@ JSON
 fi
 
 # Ad-hoc signature by default; set SIGN_IDENTITY="Apple Development: …" to keep permissions across rebuilds.
-codesign --force --sign "${SIGN_IDENTITY:--}" "$APP"
+# Signed with the App Sandbox entitlement, as the Mac App Store requires.
+codesign --force --sign "${SIGN_IDENTITY:--}" --entitlements Presenter.entitlements "$APP"
 echo "Built $APP"
 
 if [[ "${1:-}" == "install" ]]; then
@@ -50,7 +51,6 @@ if [[ "${1:-}" == "install" ]]; then
     # A rebuilt ad-hoc app counts as a new app to macOS: clear old grants so the prompts come back.
     if [[ -z "${SIGN_IDENTITY:-}" ]]; then
         tccutil reset ScreenCapture "$BUNDLE_ID" >/dev/null 2>&1 || true
-        tccutil reset Accessibility "$BUNDLE_ID" >/dev/null 2>&1 || true
     fi
     open "/Applications/$APP"
     echo "Installed and launched /Applications/$APP"

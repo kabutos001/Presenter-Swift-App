@@ -271,20 +271,14 @@ private struct RuleRow: View {
                      detail: url == nil ? "Not installed" : rule.bundleID)
             Spacer()
             if rule.crop == "top" {
-                if rule.top != nil {
-                    TextField("Points", value: Binding(get: { rule.top ?? 0 }, set: { rule.top = $0 }), format: .number)
-                        .labelsHidden()
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 48)
-                    Text("pt").foregroundStyle(.secondary)
-                }
-                Toggle("Auto", isOn: Binding(get: { rule.top == nil }, set: { rule.top = $0 ? nil : 0 }))
-                    .toggleStyle(.checkbox)
-                    .help("Detect the title bar and toolbar height automatically")
+                TextField("Points", value: Binding(get: { rule.top ?? 0 }, set: { rule.top = $0 }), format: .number)
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 48)
+                Text("pt").foregroundStyle(.secondary)
             }
             Picker("Show", selection: $rule.crop) {
                 Text("Whole Window").tag("none")
-                Text("Web Page Only").tag("web")
                 Text("Trim Top").tag("top")
             }
             .labelsHidden()

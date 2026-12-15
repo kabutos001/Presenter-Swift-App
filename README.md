@@ -1,11 +1,12 @@
 # Presenter
 
+> **Mac App Store branch.** This branch runs in the App Sandbox, which rules out the Accessibility API. Compared to `main` it has no browser page crop, no automatic toolbar detection, no Fit Windows, and no file-picker filter.
+
 A small macOS menu bar app for presenting. It shows only the windows you choose on the external display, borderless and fullscreen, while your laptop screen stays private.
 
 - **Follows the frontmost app.** Switch to an app that has a rule and its front window goes up on the big screen. Switch to any other app and the big screen doesn't change.
-- **Hides browser chrome.** For browsers it shows only the web page, without tabs or the address bar.
+- **Trims the top.** Cuts a fixed number of points off the top of a window, to hide tabs and toolbars.
 - **Hard cuts.** Switching windows cuts straight from one to the next, with no flicker in between.
-- **Fits the shape.** Optionally resizes the window on your laptop so it matches the external screen's aspect ratio.
 
 ## Requirements
 
@@ -18,9 +19,9 @@ macOS 14 or later, plus the Xcode Command Line Tools (`xcode-select --install`).
 ./build.sh install    # build, copy to /Applications, and launch
 ```
 
-On first launch, a window explains the two permissions Presenter needs, **Screen Recording** and **Accessibility**, and lets you grant them one at a time.
+On first launch, a window explains the one permission Presenter needs, **Screen Recording**, and lets you grant it.
 
-> Ad-hoc-signed builds count as a new app to macOS each time, so the permission prompts come back after every rebuild. To keep the permissions, build with your own identity: `SIGN_IDENTITY="Apple Development: …" ./build.sh install`
+> Ad-hoc-signed builds count as a new app to macOS each time, so the permission prompt comes back after every rebuild. To keep the permission, build with your own identity: `SIGN_IDENTITY="Apple Development: …" ./build.sh install`
 
 ## Usage
 
@@ -42,29 +43,26 @@ The icon shows what the external display is doing:
 
 - **Presented Apps** (<kbd>⌘,</kbd>): add and remove apps, and choose how each one is cropped. Search by name or bundle ID, and switch **Open Windows** to **All** to see every window and running app. **Apply** takes effect right away. **Config File** opens or reloads the JSON file.
 - **Display**: choose which external screen to present on.
-- **Fit Windows to Display Shape**.
 
 The **Config Apps** menu next to it brings one of the configured apps to the front.
 
 ## Config
 
-The config file is `~/Library/Application Support/Presenter/config.json`. Presenter creates it on first launch, and you can open it from **Presented Apps ▸ Config File**.
+The config file is `~/Library/Containers/local.presenter/Data/Library/Application Support/Presenter/config.json`. Presenter creates it on first launch, and you can open it from **Presented Apps ▸ Config File**.
 
 ```json
 {
   "rules": [
-    { "bundleID": "com.apple.Safari", "crop": "web" },
+    { "bundleID": "com.apple.Safari", "crop": "top", "top": 90 },
     { "bundleID": "com.apple.iWork.Keynote", "crop": "none" },
     { "bundleID": "com.example.App", "crop": "top", "top": 28 }
   ],
-  "fitWindows": true,
   "fps": 60
 }
 ```
 
 | `crop`   | Effect                                     |
 | -------- | ------------------------------------------ |
-| `"web"`  | Show only the web page area (for browsers) |
 | `"top"`  | Cut `top` points off the top of the window |
 | `"none"` | Show the whole window                      |
 
@@ -72,12 +70,10 @@ To find an app's bundle ID, run `osascript -e 'id of app "AppName"'`.
 
 ## How it works
 
-- **Choosing the window.** Presenter follows the frontmost app. If that app has a rule, its main window (as reported by Accessibility) is shown; otherwise the external display keeps what it had. Apps are matched by bundle ID, so closing and reopening windows needs no setup.
-- **File pickers are skipped.** Open/save panels and Office's start gallery are never presented or resized, so the display only changes once a document is open.
+- **Choosing the window.** Presenter follows the frontmost app. If that app has a rule, its frontmost window is shown; otherwise the external display keeps what it had. Apps are matched by bundle ID, so closing and reopening windows needs no setup. Without Accessibility, a large popup or file picker counts as the frontmost window.
 - **Hard cuts.** A new capture replaces the old one only once its first frame has arrived.
-- **Browser crop.** The page area comes from the browser's accessibility tree (`AXWebArea`). While it is unavailable (page loading, new tab) or a sheet such as the print dialog is open, the last known margins are reused.
 - **Full screen.** A full-screen window keeps its toolbar in a separate child window. Child windows are left out of the capture (macOS 14.2 and later), so the toolbar stays hidden until it slides in.
-- **Settled crops.** A running capture follows a changed crop or window size only once it was the same on two ticks in a row, so geometry in motion (space swipes, rubber-band scrolling, live resizing) never reaches the display.
+- **Settled crops.** A running capture follows a changed window size only once it was the same on two ticks in a row, so a live resize never reaches the display in steps.
 - **Hide Screen.** An overlay fades over the output, and the capture behind it stops once it is covered.
 
 ## Development
@@ -97,7 +93,7 @@ Logger().notice("Presenter: \(value, privacy: .public)")
 /usr/bin/log show --last 10m --predicate 'process == "Presenter"' --style compact
 ```
 
-Only the installed app has Accessibility permission. A terminal or coding agent cannot inspect other apps' windows, so questions about window behaviour are answered by logging from the app, installing, and reproducing. Remove debug logging afterwards.
+A terminal or coding agent cannot inspect other apps' windows, so questions about window behaviour are answered by logging from the app, installing, and reproducing. Remove debug logging afterwards.
 
 When behaviour changes after a macOS or Xcode update, read the SDK headers first: `$(xcrun --show-sdk-path)/System/Library/Frameworks/AppKit.framework/Headers`.
 
@@ -105,8 +101,7 @@ When behaviour changes after a macOS or Xcode update, read the SDK headers first
 
 | File                  | Contents                                                                  |
 | --------------------- | ------------------------------------------------------------------------- |
-| `Controller.swift`    | Main loop (every 0.25 s): window choice, capture switching, crop and fit  |
-| `Accessibility.swift` | Accessibility helpers: main window, file-picker filter, browser page area |
+| `Controller.swift`    | Main loop (every 0.25 s): window choice, capture switching, crop          |
 | `Capture.swift`       | One ScreenCaptureKit stream per window                                    |
 | `StatusMenu.swift`    | Menu bar item and app menu                                                |
 | `AppsWindow.swift`    | Presented Apps window                                                     |

@@ -2,17 +2,15 @@ import Foundation
 
 struct Rule: Codable, Equatable {
     var bundleID: String
-    /// "web"  = crop to the web page area (browsers)
-    /// "top"  = cut points off the top: `top` if set, else the detected title bar + toolbar height
+    /// "top"  = cut `top` points off the top
     /// "none" = whole window
     var crop: String
-    /// Points to cut off the top for crop == "top"; also the fallback for "web" if no page area is found.
+    /// Points to cut off the top for crop == "top".
     var top: Double?
 }
 
 struct Config: Codable {
     var rules: [Rule]
-    var fitWindows: Bool
     var fps: Int
     /// Display to present on (CGDirectDisplayID), picked in the menu. nil / not connected = first external.
     var display: UInt32?
@@ -22,13 +20,12 @@ struct Config: Codable {
 
 let defaultConfig = Config(
     rules: [
-        Rule(bundleID: "com.apple.Safari", crop: "web", top: nil),
-        Rule(bundleID: "com.google.Chrome", crop: "web", top: nil),
+        Rule(bundleID: "com.apple.Safari", crop: "none", top: nil),
+        Rule(bundleID: "com.google.Chrome", crop: "none", top: nil),
         Rule(bundleID: "com.microsoft.Powerpoint", crop: "none", top: nil),
         Rule(bundleID: "com.apple.iWork.Keynote", crop: "none", top: nil),
         Rule(bundleID: "com.apple.Preview", crop: "none", top: nil),
     ],
-    fitWindows: true,
     fps: 60
 )
 

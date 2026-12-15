@@ -84,9 +84,6 @@ extension Controller {
         displayItem.submenu = NSMenu()
         displayItem.submenu?.delegate = self // filled in menuNeedsUpdate
         appMenu.addItem(displayItem)
-        let fit = item("Fit Windows to Display Shape", #selector(toggleFit(_:)))
-        fit.state = config.fitWindows ? .on : .off
-        appMenu.addItem(fit)
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Presenter", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(withTitle: "Quit Presenter", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -177,7 +174,6 @@ extension Controller {
     @objc private func pickDisplay(_ sender: NSMenuItem) {
         config.display = UInt32(sender.tag)
         saveConfig(config)
-        fitted.removeAll() // re-fit windows to the new display's shape
         tick()             // output window moves on the next showOutput
     }
 
@@ -211,13 +207,6 @@ extension Controller {
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) // launches if needed
     }
 
-    @objc private func toggleFit(_ sender: NSMenuItem) {
-        config.fitWindows.toggle()
-        sender.state = config.fitWindows ? .on : .off
-        saveConfig(config)
-        fitted.removeAll()
-    }
-
     @objc func editConfig() {
         NSWorkspace.shared.open([configURL],
                                 withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
@@ -226,7 +215,6 @@ extension Controller {
 
     @objc func reloadConfig() {
         config = loadConfig()
-        fitted.removeAll()
         guard let cap = current, cap.windowID != manual else { return } // manual picks don't depend on rules
         guard let r = rule(for: cap.pid) else { blackout(); return }    // app removed: back to "Waiting for a window"
         if r != cap.rule, !switching, let w = onScreenWindows().first(where: { $0.id == cap.windowID }) {
